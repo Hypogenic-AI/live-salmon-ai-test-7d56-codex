@@ -1,0 +1,46 @@
+{
+  "config": {
+    "seed": 42,
+    "model": "gpt-4.1",
+    "synthetic_tasks": 6,
+    "benchmark_items": 8
+  },
+  "synthetic_by_mode": {
+    "collective_audit": {
+      "term_f1_mean": 0.39814814814814814,
+      "term_f1_std": 0.24194853719377135,
+      "mae_mean": 1.881365039118844,
+      "mae_std": 1.4511067186433402,
+      "r2_mean": -0.2561996167702077,
+      "r2_std": 1.057529651056025,
+      "insight_coverage_mean": 0.5555555555555555,
+      "insight_coverage_std": 0.5018484351393874
+    },
+    "single_audit": {
+      "term_f1_mean": 0.3544973544973545,
+      "term_f1_std": 0.26234530849350624,
+      "mae_mean": 1.5595218352355722,
+      "mae_std": 0.8255053571192192,
+      "r2_mean": 0.2195095559766289,
+      "r2_std": 0.6735564794201252,
+      "insight_coverage_mean": 0.4444444444444444,
+      "insight_coverage_std": 0.34426518632954817
+    },
+    "single_concise": {
+      "term_f1_mean": 0.3611111111111111,
+      "term_f1_std": 0.27610608088420396,
+      "mae_mean": 3.029641100190194,
+      "mae_std": 2.688552919848343,
+      "r2_mean": -2.2253720781452926,
+      "r2_std": 2.929943430581701,
+      "insight_coverage_mean": 0.4444444444444444,
+      "insight_coverage_std": 0.5018484351393874
+    }
+  },
+  "benchmark_accuracy": {
+    "arc::collective_audit": 1.0,
+    "arc::single_audit": 1.0,
+    "gsm8k::collective_audit": 0.75,
+    "gsm8k::single_audit": 0.25
+  }
+}

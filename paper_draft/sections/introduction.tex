@@ -1,0 +1,22 @@
+\section{Introduction}
+\label{sec:introduction}
+
+AI scientist workflows can now generate hypotheses, run code, and write manuscripts with little human intervention \citep{lu2024ai,tang2025airesearcher}. The core evaluation problem is that fluent outputs and strong benchmark scores do not guarantee scientific faithfulness. In high-autonomy settings, persuasive but incorrect mechanisms are a central risk \citep{luo2025hidden}.
+
+\para{Why this matters.} Scientific users need systems that recover true mechanisms, not only systems that predict labels. If we do not directly evaluate mechanism recovery, we cannot distinguish accurate science from plausible storytelling. This gap is especially important for multi-agent systems, where synthesis may broaden coverage but also blur quantitative precision.
+
+\para{What is missing in current evaluations?} Existing work on autonomous research pipelines emphasizes end-to-end capability and benchmark outcomes \citep{lu2024ai,tang2025airesearcher,yamada2025aiscientistv2}. Benchmarking efforts such as \bais focus on useful discovery behavior in realistic domains \citep{luo2025baisbench}. However, few protocols jointly test three properties in one controlled setting: (1) known-mechanism recovery, (2) held-out predictive quality, and (3) narrative faithfulness in paper-like outputs.
+
+\para{Our approach.} We introduce a \livesalmon auditing pipeline for AI scientists. We generate synthetic tasks with known DGP terms, run three analysis modes on identical inputs, and score outputs along both mechanistic and predictive axes. We then add \gsm and \arc sanity checks to separate general reasoning from DGP-specific recovery. Finally, we score paper-level insight coverage to test whether synthesis preserves true mechanisms.
+
+\para{Quantitative preview.} On six synthetic tasks, \collectiveaudit achieves higher term-F1 than \singleaudit (0.398 vs 0.354, $+0.044$) and higher insight coverage (0.556 vs 0.444). In contrast, \singleaudit yields better predictive quality (MAE 1.56 vs 1.88; $R^2$ 0.220 vs $-0.256$). On sampled benchmark items, \collectiveaudit improves \gsm accuracy from 0.25 to 0.75 and matches \arc at 1.00.
+
+In summary, our main contributions are:
+\begin{itemize}\setlength{\itemsep}{0pt}\setlength{\topsep}{0pt}
+    \item We propose a reproducible \livesalmon protocol that unifies mechanism recovery, predictive validation, and paper-level faithfulness checks.
+    \item We conduct a controlled comparison of single-agent and collective AI-scientist workflows using real \gptmodel API calls on matched tasks.
+    \item We quantify a breadth-versus-precision trade-off: collective synthesis improves mechanism and insight coverage, while single-audit prompting yields stronger predictive fit.
+    \item We release a practical evaluation blueprint for auditing autonomous research systems beyond benchmark chasing.
+\end{itemize}
+
+The rest of the paper is organized as follows: \secref{sec:related_work} reviews prior AI-scientist evaluation paradigms, \secref{sec:methodology} details the experimental protocol, \secref{sec:results} presents quantitative findings, and \secref{sec:discussion} discusses limitations and implications.

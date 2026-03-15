@@ -1,0 +1,16 @@
+\begin{table}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Method & Term-F1 $\uparrow$ & MAE $\downarrow$ & $R^2$ $\uparrow$ & Insight Coverage $\uparrow$ \\
+\midrule
+\singleconcise & 0.361 $\pm$ 0.276 & 3.030 $\pm$ 2.689 & -2.225 $\pm$ 2.930 & 0.444 $\pm$ 0.502 \\
+\singleaudit & 0.354 $\pm$ 0.262 & {\bf 1.560 $\pm$ 0.826} & {\bf 0.220 $\pm$ 0.674} & 0.444 $\pm$ 0.344 \\
+\collectiveaudit & {\bf 0.398 $\pm$ 0.242} & 1.881 $\pm$ 1.451 & -0.256 $\pm$ 1.058 & {\bf 0.556 $\pm$ 0.502} \\
+\bottomrule
+\end{tabular}%
+}
+\caption{Synthetic \livesalmon results (mean $\pm$ standard deviation, $n=6$ tasks). Best values are in \textbf{bold}.}
+\label{tab:synthetic_summary}
+\end{table}

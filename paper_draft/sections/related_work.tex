@@ -1,0 +1,12 @@
+\section{Related Work}
+\label{sec:related_work}
+
+\para{Autonomous AI scientist systems.} Recent systems automate broad parts of the research loop, including ideation, implementation, experimentation, and writing \citep{lu2024ai,tang2025airesearcher,yamada2025aiscientistv2}. These efforts establish feasibility and scale, but their headline evaluations primarily reward completion and benchmark performance. Our work focuses on a different target: whether the system recovers known mechanisms under controlled ground truth.
+
+\para{Reliability audits and hidden failure modes.} Methodological audits report benchmark leakage, metric misuse, and post-hoc bias in autonomous research pipelines \citep{luo2025hidden}. This line of work motivates stronger protocol design and traceability, but often without a direct mechanism-recovery testbed. We build on these concerns by using synthetic DGPs where exact term-level recovery is falsifiable.
+
+\para{Benchmarking scientific discovery behavior.} Domain-focused benchmarks such as \bais evaluate whether systems can support biological discovery tasks \citep{luo2025baisbench}. These benchmarks are valuable for ecological validity, yet they do not always provide explicit generative ground truth. We therefore use \bais resources for contextual grounding while centering the main evaluation on known-DGP tasks.
+
+\para{Reasoning benchmarks as sanity checks.} General reasoning datasets such as \gsm \citep{cobbe2021gsm8k} and \arc \citep{clark2018think} remain useful for calibration. However, strong benchmark accuracy does not necessarily imply correct mechanistic inference. Our results support this distinction by evaluating both benchmark correctness and DGP recovery in the same pipeline.
+
+\para{Positioning.} Unlike prior end-to-end comparisons, we explicitly measure three axes jointly: mechanism recovery, predictive fit, and paper-level insight coverage. This framing helps separate ``looks scientific'' from ``is mechanistically correct'' in AI-scientist evaluation.

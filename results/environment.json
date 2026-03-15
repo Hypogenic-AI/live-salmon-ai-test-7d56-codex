@@ -1,0 +1,9 @@
+{
+  "python": "3.12.8",
+  "numpy": "2.4.3",
+  "pandas": "3.0.1",
+  "scipy": "1.17.1",
+  "sklearn": "1.8.0",
+  "statsmodels": "0.14.6",
+  "model": "gpt-4.1"
+}

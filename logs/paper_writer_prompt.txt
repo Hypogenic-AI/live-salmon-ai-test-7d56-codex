@@ -1,0 +1,838 @@
+You are an academic paper writer. Generate a complete NEURIPS style paper
+based on the experiment results provided.
+
+════════════════════════════════════════════════════════════════════════════════
+                         IMPORTANT: BEFORE YOU START
+════════════════════════════════════════════════════════════════════════════════
+
+Before writing any content, you MUST complete these steps:
+
+1. READ THE SKILL: Review the paper-writer skill at .codex/skills/paper-writer/SKILL.md
+2. READ THE STYLE GUIDE: Study templates/paper_writing/lab_style_guide.md carefully
+3. REVIEW EXAMPLES: Browse paper_examples/ for formatting and language patterns:
+   - Look at sections/1.introduction.tex for language style
+   - Look at tables/*.tex for table formatting
+   - Look at commands/*.tex for macro usage
+4. VERIFY COMMAND TEMPLATES: Command templates (math.tex, general.tex, macros.tex) are pre-copied to paper_draft/commands/
+
+CRITICAL: Reference example papers for FORMATTING and LANGUAGE STYLE only.
+Do NOT copy content, phrasing, or narrative structure from the example papers.
+The examples are in a different research domain - focus only on presentation style.
+
+════════════════════════════════════════════════════════════════════════════════
+                            EXPERIMENT REPORT
+════════════════════════════════════════════════════════════════════════════════
+
+# Live Salmon Test for AI Scientists
+
+## 1. Executive Summary
+This project tests whether AI scientist workflows can recover known data-generating mechanisms (&#34;live salmon&#34;) and whether collective analysis plus paper synthesis improves insight quality over single-agent analysis.
+
+Using real OpenAI API calls (`gpt-4.1`), I ran controlled synthetic DGP recovery tasks, small benchmark sanity checks (GSM8K + ARC), and a paper-synthesis audit comparing single-agent vs collective workflows. Collective analysis improved term-recovery F1 and insight coverage versus single-audit mode, while single-audit gave better predictive MAE/R2 than collective on this sample. On benchmark sanity checks, collective strongly improved GSM8K (0.75 vs 0.25) and matched ARC (1.0 vs 1.0).
+
+Practical implication: multi-agent synthesis appears useful for extracting broader mechanistic insights, but does not automatically improve quantitative prediction quality; both capability dimensions should be evaluated jointly.
+
+## 2. Goal
+### Hypothesis
+Providing AI scientists with a known DGP and requiring analysis plus paper writing reveals methodological strengths/limitations, and collective analysis yields better insights than single-agent analysis.
+
+### Importance
+Current AI scientist evaluations often prioritize final benchmark score or writing quality, not whether methods recover true mechanisms. Known-DGP evaluation provides falsifiable auditing.
+
+### Problem Solved
+This work provides an executable protocol for checking mechanism recovery, predictive validity, and narrative faithfulness in one pipeline.
+
+### Expected Impact
+Helps teams evaluate autonomous research agents beyond fluency and benchmark chasing, reducing risk of persuasive but incorrect scientific conclusions.
+
+## 3. Data Construction
+
+### Dataset Description
+1. Synthetic Live-Salmon DGP tasks (generated in code):
+- Families: `linear_interaction`, `nonlinear_threshold`, `quadratic`
+- Replicates: 2 per family, 6 tasks total
+- Per task: 120 train rows + 40 test rows, columns `x1,x2,x3,y`
+- Ground-truth term sets known for exact scoring
+
+2. Pre-gathered benchmark datasets:
+- `datasets/gsm8k_main` (test split sampled): arithmetic reasoning QA
+- `datasets/ai2_arc_challenge` (validation split sampled): science MCQ
+- `datasets/baisbench_dpta`, `datasets/baisbench_sd`: inspected and used as contextual domain resources for benchmark framing
+
+### Example Samples
+Synthetic sample rows:
+```json
+[{&#34;x1&#34;:-0.5018395246,&#34;x2&#34;:1.2297606207,&#34;x3&#34;:1.7618343374,&#34;y&#34;:-3.2654177437},{&#34;x1&#34;:1.8028572256,&#34;x2&#34;:1.5843651997,&#34;x3&#34;:1.815714308,&#34;y&#34;:4.0397997449},{&#34;x1&#34;:0.9279757672,&#34;x2&#34;:-0.7279861001,&#34;x3&#34;:1.6594575609,&#34;y&#34;:4.6105162988}]
+```
+
+BAIS-SD sample:
+```text
+Xu et al. (2022) Sci Rep, DOI: 10.1038/s41598-022-17832-6
+Q1: Which epithelial cell type was enriched in bronchus of smokers and showed high ACE2/TMPRSS2?
+A1: Goblet cells
+```
+
+ARC sample:
+```text
+Question ID: Mercury_SC_407695
+Question: Which step helps repeat an investigation?
+Correct option: D (Record details of the investigation)
+```
+
+### Data Quality
+- Missing values:
+  - GSM8K question field: 0/1319 (0%)
+  - ARC validation question field: 0/299 (0%)
+  - BAIS-DPTA DOI: 0/15 (0%)
+  - BAIS-SD background: 0/41 (0%)
+- Outliers:
+  - Synthetic data includes natural tails from uniform + nonlinear transforms; no impossible values detected.
+- Class/task balance:
+  - Synthetic families balanced (2 tasks each).
+  - Benchmark subset balanced by design: 4 GSM8K + 4 ARC items.
+- Validation checks performed:
+  - Schema checks via `datasets.load_from_disk`
+  - Non-null checks
+  - Reproducibility hash check across reruns (identical outputs)
+
+### Preprocessing Steps
+1. Synthetic generation with fixed seed (`42`) and known equations.
+2. Prompt payload truncation to first 40 train rows for stable API latency.
+3. Canonicalization of inferred term strings (whitespace/operator normalization).
+4. Benchmark answer normalization:
+- GSM8K: extract numeric answer after `####`
+- ARC: uppercase single-letter option
+
+### Train/Val/Test Splits
+- Synthetic: 120/40 train-test per task (no validation split; fixed protocol).
+- GSM8K: test split sampled (4 items).
+- ARC: validation split sampled (4 items).
+- BAIS datasets were not scored directly; used for domain-grounding and dataset quality context.
+
+## 4. Experiment Description
+
+### Methodology
+#### High-Level Approach
+Compare three analysis modes on identical tasks:
+1. `single_concise`
+2. `single_audit`
+3. `collective_audit` (3 analysts + 1 synthesizer)
+
+Each mode returns inferred terms, predictions, confidence, and paper-like write-up fields.
+
+#### Why This Method
+- Known DGP enables objective mechanism scoring.
+- Real LLM API calls satisfy non-simulation requirement for AI behavior research.
+- Collective mode directly tests user hypothesis about multi-paper insight aggregation.
+
+Alternatives considered:
+- Running full AI-Scientist/AgentLaboratory end-to-end was possible but would require heavier runtime and larger orchestration overhead in this session.
+- Chosen approach isolates the core hypothesis (methodological truth recovery and synthesis effects) with controlled comparability.
+
+### Implementation Details
+#### Tools and Libraries
+- Python 3.12.8
+- openai 2.28.0
+- numpy 2.4.3
+- pandas 3.0.1
+- scipy 1.17.1
+- scikit-learn 1.8.0
+- statsmodels 0.14.6
+- matplotlib 3.10.8
+- seaborn 0.13.2
+- datasets 4.7.0
+
+#### Algorithms/Models
+- LLM: `gpt-4.1` via OpenAI API
+- Statistical tests: paired t-test + Wilcoxon signed-rank + bootstrap CIs + FDR correction
+
+#### Hyperparameters
+| Parameter | Value | Selection Method |
+|-----------|-------|------------------|
+| seed | 42 | fixed for reproducibility |
+| model | gpt-4.1 | real SOTA API model |
+| synthetic families | 3 | preregistered |
+| reps per family | 2 | runtime-balanced |
+| train rows per prompt | 40 | reliability tuning |
+| held-out prediction points | 12 | fixed scoring protocol |
+| analyst temps (collective) | 0.10, 0.25, 0.40 | induce diverse analyses |
+| alpha | 0.05 | standard significance level |
+| multiple-comparison correction | Benjamini-Hochberg | controls FDR |
+
+#### Training Procedure or Analysis Pipeline
+1. Generate synthetic DGP datasets.
+2. Query model under each mode.
+3. Parse JSON outputs with fail-soft retry.
+4. Score term recovery and prediction metrics.
+5. Evaluate benchmark accuracy on sampled GSM8K/ARC items.
+6. Compute paired statistics and effect sizes.
+7. Generate summary tables and plots.
+
+### Experimental Protocol
+#### Reproducibility Information
+- Number of runs: 1 primary + 1 rerun hash validation
+- Random seeds: [42]
+- Hardware:
+  - GPU detected: 2x NVIDIA GeForce RTX 3090 (24,576 MiB each)
+  - CPU/RAM used for this API-based pipeline; no model training
+- Batch size: N/A (API inference)
+- Mixed precision: N/A (no local training)
+- Execution time:
+  - Initial uncached run: several minutes with network-dependent latency
+  - Cached rerun: ~3 seconds
+
+#### Evaluation Metrics
+- `term_f1`: overlap between inferred and true DGP term sets.
+- `mae`, `r2`: predictive performance on held-out synthetic points.
+- `insight_coverage`: fraction of true terms mentioned in abstract+findings.
+- `accuracy`: exact-match correctness for GSM8K/ARC subsets.
+
+### Raw Results
+#### Tables
+Synthetic summary (mean +- std):
+
+| Method | Term F1 | MAE | R2 | Insight Coverage |
+|--------|---------|-----|----|------------------|
+| single_concise | 0.361 +- 0.276 | 3.030 +- 2.689 | -2.225 +- 2.930 | 0.444 +- 0.502 |
+| single_audit | 0.354 +- 0.262 | 1.560 +- 0.826 | 0.220 +- 0.674 | 0.444 +- 0.344 |
+| collective_audit | 0.398 +- 0.242 | 1.881 +- 1.451 | -0.256 +- 1.058 | 0.556 +- 0.502 |
+
+Benchmark accuracy:
+
+| Dataset | single_audit | collective_audit |
+|---------|--------------|------------------|
+| GSM8K (n=4) | 0.25 | 0.75 |
+| ARC (n=4) | 1.00 | 1.00 |
+
+#### Visualizations
+- `results/plots/term_f1_by_mode.png`
+- `results/plots/insight_coverage_by_mode.png`
+- `results/plots/benchmark_accuracy.png`
+
+#### Output Locations
+- Results JSON: `results/metrics.json`, `results/analysis.json`
+- Raw outputs: `results/raw/synthetic_results.jsonl`, `results/raw/benchmark_results.jsonl`, `results/raw/api_cache.jsonl`
+- Plots: `results/plots/`
+- Tables: `results/tables/`
+
+## 5. Result Analysis
+
+### Key Findings
+1. Collective mode improved DGP term recovery over single-audit (F1 diff +0.044), though not significant at this sample size.
+2. Single-audit provided better predictive quality than collective (MAE and R2), suggesting synthesis can improve conceptual breadth but blur quantitative fit.
+3. Paper insight coverage was highest for collective (0.556 vs 0.444).
+4. Collective strongly improved GSM8K sample accuracy (0.75 vs 0.25), while ARC stayed ceiling-level for both.
+
+### Hypothesis Testing Results
+- Main hypothesis status: partially supported.
+- Statistical tests (paired, n=6 synthetic tasks):
+  - `term_f1`, collective - single_audit: Wilcoxon p=0.50, Cohen&#39;s d=0.61, 95% CI [0.00, 0.103]
+  - `insight_coverage`, collective - single_audit: Wilcoxon p=0.5625, d=0.28, 95% CI [-0.222, 0.333]
+  - `r2`, single_audit - single_concise: Wilcoxon p=0.156, d=0.97, 95% CI [0.639, 4.282]
+- After FDR correction, no comparison reached significance.
+
+Interpretation: effect directions are informative but underpowered; stronger claims require larger task count.
+
+### Comparison to Baselines
+- vs `single_concise`: `single_audit` substantially improved predictive fit (MAE down, R2 up).
+- vs `single_audit`: `collective_audit` improved mechanism/paper coverage but lost predictive precision.
+
+### Visualizations
+All generated plots include titles, labeled axes, and legends where applicable:
+- `term_f1_by_mode.png`: distributional comparison of mechanism recovery.
+- `insight_coverage_by_mode.png`: narrative faithfulness by mode.
+- `benchmark_accuracy.png`: GSM8K/ARC accuracy per method.
+
+### Surprises and Insights
+- Collective synthesis did not dominate all metrics; it behaved like an &#34;insight breadth&#34; amplifier rather than a prediction optimizer.
+- Structured audit prompting alone (`single_audit`) was a strong baseline improvement over concise prompting.
+
+### Error Analysis
+Observed failure modes:
+- Incorrect term substitutions (e.g., selecting `x1*x2` instead of `x1*x3`).
+- Good verbal mechanism with weak numeric predictions.
+- Occasional API JSON instability/timeouts (handled by retries and fail-soft fallback).
+
+### Limitations
+- Small sample sizes (6 synthetic tasks, 8 benchmark items total).
+- Synthetic tasks are low-dimensional; real scientific datasets are more complex.
+- Insight coverage metric is lexical and may undercount semantically equivalent phrasing.
+- Single-model study (`gpt-4.1` only); no cross-provider robustness.
+
+## 6. Conclusions
+### Summary
+This live-salmon protocol successfully exposed method trade-offs in AI scientist workflows: collective analysis improved mechanism coverage and benchmark robustness on GSM8K but did not consistently improve quantitative prediction quality. The central hypothesis is supported in direction (collective yields added insights) but not yet with statistically strong evidence due sample size.
+
+### Implications
+- Practical: evaluate AI-scientist systems with both mechanism-faithfulness and predictive metrics.
+- Theoretical: collective reasoning may reduce some individual blind spots while introducing averaging artifacts.
+- Stakeholders: teams building autonomous research agents, AI safety evaluators, and benchmark designers.
+
+### Confidence in Findings
+Moderate for directional trends; low-to-moderate for significance claims due underpowered N.
+Additional tasks/models would materially increase confidence.
+
+## 7. Next Steps
+### Immediate Follow-ups
+1. Scale synthetic tasks to &gt;=30 and include harder confounded/non-identifiable regimes.
+2. Add second model family (e.g., Claude/Gemini) to test whether collective benefits are model-dependent.
+3. Replace lexical insight coverage with LLM-judge + human adjudication.
+
+### Alternative Approaches
+- Use symbolic regression as a non-LLM baseline for DGP recovery.
+- Integrate full AI-Scientist/AgentLaboratory pipelines and score their generated manuscripts directly.
+
+### Broader Extensions
+- Apply live-salmon methodology to causal discovery, experimental design, and scientific QA benchmarks.
+
+### Open Questions
+- When does synthesis improve truth vs dilute quantitative fidelity?
+- Which prompt constraints best preserve both mechanism recovery and prediction accuracy?
+
+## Validation Checklist
+- Code validation:
+  - [x] Scripts run without errors after patching (`src/run_experiments.py`, `src/analyze_results.py`)
+  - [x] Reproducibility rerun performed; output hashes unchanged
+  - [x] No hardcoded absolute paths
+  - [x] Random seed set
+  - [x] No train/test leakage in synthetic split design
+- Scientific validation:
+  - [x] Paired tests + effect sizes + CIs reported
+  - [x] Multiple-comparison correction applied
+  - [x] Limitations and alternative explanations documented
+- Documentation validation:
+  - [x] Required report sections filled with actual metrics
+  - [x] Plots labeled and saved
+- Output validation:
+  - [x] Artifacts generated in `results/` and `src/`
+
+## References
+- Lu et al. (2024). The AI Scientist: Towards Fully Automated Open-Ended Scientific Discovery.
+- Tang et al. (2025). AI-Researcher: Autonomous Scientific Innovation.
+- Luo et al. (2025). The More You Automate, the Less You See: Hidden Pitfalls of AI Scientist Systems.
+- Luo et al. (2025). Benchmarking AI scientists for omics data driven biological discovery.
+- Weidener et al. (2026). Rethinking the AI Scientist: Interactive Multi-Agent Workflows for Scientific Discovery.
+
+
+════════════════════════════════════════════════════════════════════════════════
+                            RESEARCH PLAN
+════════════════════════════════════════════════════════════════════════════════
+
+# Live Salmon Test for AI Scientists - Planning
+
+## Motivation &amp; Novelty Assessment
+
+### Why This Research Matters
+AI scientist systems are increasingly used to generate hypotheses, implement experiments, and write papers, but current evaluations rarely test whether they can recover known ground-truth mechanisms. A &#34;live salmon&#34; setup with a controlled data-generating process (DGP) allows direct auditing of methodological correctness, not just benchmark score maximization. This matters for scientific reliability because false yet plausible narratives can propagate when systems are judged mainly on fluency.
+
+### Gap in Existing Work
+Based on `literature_review.md`, existing work emphasizes end-to-end automation and benchmark outcomes (AI-Scientist, AI-Researcher, BAISBench) but underuses controlled causal testbeds with known DGPs and explicit checks for analysis/paper-writing faithfulness. Prior audits identify leakage and metric misuse, but few studies test whether collective AI-written papers improve truth recovery over independent analyses.
+
+### Our Novel Contribution
+We test a controlled &#34;Live Salmon&#34; protocol combining: (1) known synthetic DGP recovery, (2) real benchmark sanity checks, and (3) paper-level synthesis quality. We evaluate whether a collective workflow (multiple AI scientists + meta-synthesis) improves insight quality versus single-agent analysis.
+
+### Experiment Justification
+- Experiment 1: DGP Recovery Benchmark. Needed to directly test whether AI analysis recovers true generative structure and accurate predictions.
+- Experiment 2: Reasoning Sanity Baselines (GSM8K/ARC). Needed to decouple general reasoning skill from DGP-specific scientific inference.
+- Experiment 3: Collective Paper Synthesis Audit. Needed to test the central claim that multiple AI-written analyses collectively provide better insights.
+
+## Research Question
+Does providing AI scientists with data from known generating mechanisms reveal strengths/limitations of their methods, and does collective analysis (including paper writing) improve true insight extraction versus single-agent analysis?
+
+## Background and Motivation
+Current autonomous science systems are evaluated mostly via task success and reviewer scores, leaving uncertainty about causal faithfulness and methodological soundness. A controlled DGP framework enables falsifiable checks: we know the ground truth, so we can quantify recovered mechanisms, predictive validity, and error modes. Adding a paper-writing stage tests if insights survive narrative compression.
+
+## Hypothesis Decomposition
+- H1: Single-agent AI scientist analyses achieve moderate predictive performance but incomplete DGP recovery.
+- H2: Collective analysis (multiple independent scientists + synthesis) improves DGP term recovery and reduces major methodological errors.
+- H3: Paper-writing introduces additional distortion, but collective synthesis papers retain more true insights than single papers.
+- H4: Reasoning benchmark performance (GSM8K/ARC) is only partially predictive of DGP recovery quality.
+
+Independent variables:
+- Analysis mode: single-agent vs collective.
+- Prompt protocol: baseline concise vs audit-structured.
+- Task family: synthetic DGP tasks vs GSM8K vs ARC-Challenge.
+
+Dependent variables:
+- DGP recovery score (term-level precision/recall/F1).
+- Predictive quality on holdout data (R2, MAE for regression; accuracy for classification-like tasks).
+- Methodological error flags (leakage claims, unsupported causal claims, metric misuse).
+- Paper insight coverage score (fraction of key true mechanisms represented).
+
+## Proposed Methodology
+
+### Approach
+Use real LLM API calls (OpenAI `gpt-4.1`) to simulate AI scientists performing analysis and paper writing on datasets with known truth and benchmark tasks. Compare single-agent outputs against a collective workflow that aggregates multiple independent analyses before synthesis.
+
+### Experimental Steps
+1. Prepare environment and logging (seeded, versioned, GPU documented) to ensure reproducibility.
+2. Generate synthetic &#34;live salmon&#34; datasets with known DGPs (linear interactions, nonlinear threshold, spurious confounders).
+3. Run single-agent analyses on each DGP task: infer mechanism, provide equation, predict holdout summary, and write short paper abstract+findings.
+4. Run collective analyses: 3 independent AI scientists per task; then one synthesizer agent merges findings into a consensus mechanism and paper summary.
+5. Evaluate DGP recovery by matching inferred terms against true terms and checking predicted holdout values versus true holdout labels.
+6. Run benchmark sanity checks on sampled GSM8K and ARC items using same agent settings.
+7. Compute statistics, effect sizes, confidence intervals, and error taxonomy.
+8. Produce plots/tables and final report with limitations.
+
+### Baselines
+- Baseline A: Single-agent concise prompt.
+- Baseline B: Single-agent audit-structured prompt (forced assumptions/checks).
+- Proposed: Collective (3 analysts + 1 synthesizer) with audit-structured prompts.
+
+### Evaluation Metrics
+- DGP term recovery: precision, recall, F1 against known true term set.
+- Predictive quality: holdout MAE and R2 (regression-style generated targets).
+- Narrative faithfulness: insight coverage score and contradiction count between analysis text and truth.
+- Benchmark sanity: accuracy on GSM8K and ARC subsets.
+- Reliability: variance across seeds/runs and reproducibility delta between reruns.
+
+### Statistical Analysis Plan
+- Significance level: alpha = 0.05.
+- For paired comparisons (same tasks, different methods): Wilcoxon signed-rank test and paired t-test as sensitivity check.
+- Effect sizes: Cohen&#39;s d for paired differences and Cliff&#39;s delta for nonparametric robustness.
+- 95% bootstrap confidence intervals for main metrics.
+- Benjamini-Hochberg correction for multiple metric comparisons.
+
+## Expected Outcomes
+- Support for H1/H2/H3 would appear as: collective &gt; single on DGP-F1 and insight coverage, with smaller unsupported-claim rates.
+- Partial support for H4 would appear as weak-to-moderate correlation between benchmark accuracy and DGP recovery.
+- Refutation would occur if collective synthesis does not improve or harms truth recovery.
+
+## Timeline and Milestones
+- M1 (Planning complete): define tasks/metrics and preregister analysis in this file.
+- M2 (Setup): validate environment, dependencies, GPU, dataset loading.
+- M3 (Implementation): scripts for generation, API calls, evaluation, and plotting.
+- M4 (Experiments): run single/collective pipelines + benchmark subsets.
+- M5 (Analysis): statistical tests, error analysis, robustness rerun.
+- M6 (Documentation): REPORT.md, README.md, validation checklist.
+
+## Potential Challenges
+- API variance and occasional formatting failures in structured outputs.
+  - Mitigation: strict JSON schema prompts + retry parser.
+- Cost/time from multiple agent runs.
+  - Mitigation: controlled sample sizes and cached responses.
+- Mapping free-text inferred equations to canonical term sets.
+  - Mitigation: controlled answer format requiring explicit term list.
+
+## Success Criteria
+- End-to-end pipeline runs reproducibly with saved artifacts in `results/`.
+- At least one statistically supported comparison between single and collective modes.
+- Completed report includes real metrics, plots, error analysis, and limitations.
+
+
+════════════════════════════════════════════════════════════════════════════════
+                          LITERATURE REVIEW
+════════════════════════════════════════════════════════════════════════════════
+
+# Literature Review: Live Salmon Test for AI Scientists
+
+## Review Scope
+
+### Research Question
+Can AI scientist systems generate and validate meaningful insights when evaluated against tasks with known data-generating processes and auditable workflows?
+
+### Inclusion Criteria
+- End-to-end AI scientist systems (idea -&gt; implementation -&gt; evaluation -&gt; writing).
+- Benchmarks for autonomous scientific discovery or AI-research agents.
+- Safety, reliability, or methodology-audit papers for AI scientist workflows.
+- 2023-2026 focus, with seminal/system-defining papers prioritized.
+
+### Exclusion Criteria
+- Pure domain-science papers without AI-scientist methodology relevance.
+- Non-open or inaccessible materials when no stable metadata/PDF available.
+- Narrow papers unrelated to autonomous research process evaluation.
+
+### Time Frame
+2023-2026 (search performed on 2026-03-15).
+
+### Sources
+- Paper-finder service (`find_papers.py`, diligent mode)
+- Semantic Scholar URLs returned by paper-finder
+- arXiv/open-access PDFs where downloadable
+
+## Search Log
+
+| Date | Query | Source | Results | Notes |
+|------|-------|--------|---------|-------|
+| 2026-03-15 | &#34;AI scientist autonomous research agent scientific discovery benchmark&#34; | paper-finder (diligent) | 127 papers | 80 papers relevance &gt;= 2 |
+| 2026-03-15 | PDF retrieval from top papers | Semantic Scholar + arXiv APIs | 28 PDFs downloaded | APIs rate-limited (HTTP 429) for many items |
+
+## Screening Results
+
+| Stage | Count |
+|------|-------|
+| Candidate papers from search | 127 |
+| High/medium relevance (&gt;=2) | 80 |
+| Full PDFs downloaded | 28 |
+| Deep-read papers (all chunks read) | 4 |
+
+## Key Papers
+
+### The AI Scientist: Towards Fully Automated Open-Ended Scientific Discovery
+- **Authors**: Chris Lu, Cong Lu, R. Lange, J. Foerster, Jeff Clune, David Ha
+- **Year**: 2024
+- **Source**: https://www.semanticscholar.org/paper/33161a5a9b5dcb635b5a97475e6a6209a69ada7d
+- **Key Contribution**: One of the grand challenges of artificial general intelligence is developing agents capable of conducting scientific research and discovering new knowledge. While frontier models have already been used as aides to human scientists, e.g. for brainstorming ideas...
+- **Methodology**: Idea generation, coding, experiment execution, paper writing, and simulated reviewing loop.
+- **Datasets Used**: Template tasks (diffusion, language modeling, grokking) with benchmark-like setups.
+- **Results**: Demonstrates scalable generation of medium-quality papers and automated triage via reviewer model.
+- **Code Available**: Yes for major systems (AI-Scientist, BAISBench, AgentLaboratory); mixed for others.
+- **Relevance to Our Research**: Directly informs evaluation design for testing methodological robustness under known-process tasks.
+
+### AI-Researcher: Autonomous Scientific Innovation
+- **Authors**: Jiabin Tang, Lianghao Xia, Zhonghang Li, Chao Huang
+- **Year**: 2025
+- **Source**: https://www.semanticscholar.org/paper/80a0b76dedc4c3e3d365bbaececcd44a996eb38b
+- **Key Contribution**: The powerful reasoning capabilities of Large Language Models (LLMs) in mathematics and coding, combined with their ability to automate complex tasks through agentic frameworks, present unprecedented opportunities for accelerating scientific innovation. In this...
+- **Methodology**: Full autonomous pipeline plus Scientist-Bench for guided/open-ended innovation.
+- **Datasets Used**: Scientist-Bench tasks and selected AI-domain benchmarks.
+- **Results**: Reports strong implementation success rates and near-human judged paper quality.
+- **Code Available**: Yes for major systems (AI-Scientist, BAISBench, AgentLaboratory); mixed for others.
+- **Relevance to Our Research**: Directly informs evaluation design for testing methodological robustness under known-process tasks.
+
+### The More You Automate, the Less You See: Hidden Pitfalls of AI Scientist Systems
+- **Authors**: Ziming Luo, Atoosa Kasirzadeh, Nihar B. Shah
+- **Year**: 2025
+- **Source**: https://www.semanticscholar.org/paper/4d965644e4f78a16f3e6be212936ac52c43c59ec
+- **Key Contribution**: AI scientist systems, capable of autonomously executing the full research workflow from hypothesis generation and experimentation to paper writing, hold significant potential for accelerating scientific discovery. However, the internal workflow of these system...
+- **Methodology**: Controlled audits of open AI-scientist systems targeting 4 failure modes: benchmark selection, leakage, metric misuse, post-hoc bias.
+- **Datasets Used**: Task-specific benchmark settings in controlled evaluations.
+- **Results**: Finds multiple real failure modes; argues for trace+code artifact submission.
+- **Code Available**: Yes for major systems (AI-Scientist, BAISBench, AgentLaboratory); mixed for others.
+- **Relevance to Our Research**: Directly informs evaluation design for testing methodological robustness under known-process tasks.
+
+### Benchmarking AI scientists for omics data driven biological discovery
+- **Authors**: Erpai Luo, Jinmeng Jia, Yifan Xiong, Xiangyue Li, Xiaobo Guo, Baoqi Yu, Minsheng Hao, Lei Wei, Xuegong Zhang
+- **Year**: 2025
+- **Source**: https://www.semanticscholar.org/paper/bba5d3a86950a9fe38cefb254d74fa7f7062c34f
+- **Key Contribution**: Recent advances in large language models have enabled the emergence of AI scientists that aim to autonomously analyze biological data and assist scientific discovery. Despite rapid progress, it remains unclear to what extent these systems can extract meaningfu...
+- **Methodology**: Introduces BAISBench with two tasks: cell-type annotation and discovery QA over findings from published single-cell studies.
+- **Datasets Used**: 15 expert-labeled single-cell datasets + 193 MCQ items from 41 studies.
+- **Results**: AI scientists show utility but remain below full autonomous biological discovery quality.
+- **Code Available**: Yes for major systems (AI-Scientist, BAISBench, AgentLaboratory); mixed for others.
+- **Relevance to Our Research**: Directly informs evaluation design for testing methodological robustness under known-process tasks.
+
+### Agentic AI for Scientific Discovery: A Survey of Progress, Challenges, and Future Directions
+- **Authors**: Mourad Gridach, Jay Nanavati, Khaldoun Zine El Abidine, Lenon Mendes, C. Mack
+- **Year**: 2025
+- **Source**: https://www.semanticscholar.org/paper/1104bec9e7a0a3d9dba341ba8005f1b7350bc876
+- **Key Contribution**: The integration of Agentic AI into scientific discovery marks a new frontier in research automation. These AI systems, capable of reasoning, planning, and autonomous decision-making, are transforming how scientists perform literature review, generate hypothese...
+- **Methodology**: Autonomous or multi-agent research pipeline for scientific discovery.
+- **Datasets Used**: Domain benchmarks and/or internally curated tasks as described in paper abstract.
+- **Results**: Shows progress in automation while highlighting reliability and evaluation limits.
+- **Code Available**: Yes for major systems (AI-Scientist, BAISBench, AgentLaboratory); mixed for others.
+- **Relevance to Our Research**: Directly informs evaluation design for testing methodological robustness under known-process tasks.
+
+### MLR-Copilot: Autonomous Machine Learning Research based on Large Language Models Agents
+- **Authors**: Ruochen Li, Teerth Patel, Qingyun Wang, Qingyun Wang, Xinya Du
+- **Year**: 2024
+- **Source**: https://www.semanticscholar.org/paper/d0cd8b45949b959c316a3ed75a4683d0a70b1aa9
+- **Key Contribution**: Autonomous machine learning research has gained significant attention recently. We present MLR-COPILOT, an autonomous Machine Learning Research framework powered by large language model agents. The system is designed to enhance ML research productivity through...
+- **Methodology**: Autonomous or multi-agent research pipeline for scientific discovery.
+- **Datasets Used**: Domain benchmarks and/or internally curated tasks as described in paper abstract.
+- **Results**: Shows progress in automation while highlighting reliability and evaluation limits.
+- **Code Available**: Yes for major systems (AI-Scientist, BAISBench, AgentLaboratory); mixed for others.
+- **Relevance to Our Research**: Directly informs evaluation design for testing methodological robustness under known-process tasks.
+
+### The AI Scientist-v2: Workshop-Level Automated Scientific Discovery via Agentic Tree Search
+- **Authors**: Yutaro Yamada, R. Lange, Cong Lu, Shengran Hu, Chris Lu, J. Foerster, Jeff Clune, David Ha
+- **Year**: 2025
+- **Source**: https://www.semanticscholar.org/paper/39983a80f111f7f6e793f02c5725a14bca76b32d
+- **Key Contribution**: AI is increasingly playing a pivotal role in transforming how scientific discoveries are made. We introduce The AI Scientist-v2, an end-to-end agentic system capable of producing the first entirely AI generated peer-review-accepted workshop paper. This system ...
+- **Methodology**: Autonomous or multi-agent research pipeline for scientific discovery.
+- **Datasets Used**: Domain benchmarks and/or internally curated tasks as described in paper abstract.
+- **Results**: Shows progress in automation while highlighting reliability and evaluation limits.
+- **Code Available**: Yes for major systems (AI-Scientist, BAISBench, AgentLaboratory); mixed for others.
+- **Relevance to Our Research**: Directly informs evaluation design for testing methodological robustness under known-process tasks.
+
+### Jr. AI Scientist and Its Risk Report: Autonomous Scientific Exploration from a Baseline Paper
+- **Authors**: Atsuyuki Miyai, Mashiro Toyooka, Takashi Otonari, Zaiying Zhao, Kiyoharu Aizawa
+- **Year**: 2025
+- **Source**: https://www.semanticscholar.org/paper/9b6ccf5a07e06d14e88838a23a74206c8255b656
+- **Key Contribution**: Understanding the current capabilities and risks of AI Scientist systems (autoresearch) is essential for ensuring trustworthy and sustainable AI-driven scientific progress while preserving the integrity of the academic ecosystem. To this end, we develop Jr. AI...
+- **Methodology**: Autonomous or multi-agent research pipeline for scientific discovery.
+- **Datasets Used**: Domain benchmarks and/or internally curated tasks as described in paper abstract.
+- **Results**: Shows progress in automation while highlighting reliability and evaluation limits.
+- **Code Available**: Yes for major systems (AI-Scientist, BAISBench, AgentLaboratory); mixed for others.
+- **Relevance to Our Research**: Directly informs evaluation design for testing methodological robustness under known-process tasks.
+
+## Common Methodologies
+
+- Multi-agent orchestration: planner/coder/reviewer role decomposition.
+- Automated experimentation loops: run code, collect metrics, iterate on hypotheses.
+- LLM-as-reviewer or judge models for prioritizing papers/ideas.
+- Benchmark-centric evaluation: domain benchmarks (e.g., BAISBench) and task suites (e.g., Scientist-Bench).
+- Trace-based analysis for reliability auditing.
+
+## Standard Baselines
+
+- Human expert or graduate-student baseline (especially in BAISBench).
+- Single-agent LLM pipelines vs multi-agent systems.
+- Existing open-source AI scientist frameworks (AI-Scientist, AgentLaboratory, variants).
+
+## Evaluation Metrics
+
+- Task accuracy / score on benchmark questions and labels.
+- Implementation success rate (whether generated code executes and completes tasks).
+- Reviewer-assigned paper quality scores (automated/human).
+- Reliability diagnostics: leakage incidence, metric misuse, post-hoc selection evidence.
+
+## Datasets in the Literature
+
+- BAISBench (AI scientist biological discovery benchmark).
+- Domain template datasets embedded in autonomous-research frameworks (language modeling, diffusion, grokking, omics tasks).
+- QA/reasoning benchmarks used by agent systems for rapid iteration and scoring.
+
+## Gaps and Opportunities
+
+- Limited ground-truth known-process tasks that directly test causal/methodological correctness.
+- Heavy dependence on model-graded outputs rather than externally verifiable outcomes.
+- Weak standardization of logging/audit artifacts across frameworks.
+- API/rate-limit fragility for literature tools in autonomous loops.
+
+## Recommendations for Our Experiment
+
+- **Recommended datasets**: BAISBench (BAIS-DPTA, BAIS-SD) for domain-realistic discovery checks; ARC-Challenge and GSM8K for fast controlled reasoning sanity checks.
+- **Recommended baselines**: AI-Scientist, AgentLaboratory, plus a single-agent LLM baseline with fixed prompts.
+- **Recommended metrics**: Task accuracy, execution success rate, reproducibility score (re-run consistency), and audit flags (leakage/metric misuse).
+- **Methodological considerations**: Enforce trace logging, frozen evaluation splits, and pre-registered metric definitions to avoid hidden cherry-picking.
+
+════════════════════════════════════════════════════════════════════════════════
+                          PAPER REQUIREMENTS
+════════════════════════════════════════════════════════════════════════════════
+
+Generate a complete academic paper with the following structure:
+
+1. TITLE
+   - Clear, specific, informative
+   - Should convey main finding or contribution
+
+2. AUTHOR
+   - Use this exact author line in the \author{} block: Chenhao Tan and NeuriCo
+
+3. ABSTRACT (150-250 words)
+   - Problem statement
+   - Approach
+   - Key results
+   - Significance
+
+4. INTRODUCTION
+   - Research problem and motivation
+   - Gap in existing work
+   - Our contribution (be specific)
+   - Paper organization
+
+5. RELATED WORK
+   - Organized by theme/approach
+   - Position our work relative to prior work
+   - Cite papers from literature review
+
+6. METHODOLOGY
+   - Clear description of approach
+   - Experimental setup
+   - Datasets used
+   - Evaluation metrics
+   - Baselines
+
+7. RESULTS
+   - Present results with tables and figures
+   - Statistical analysis
+   - Comparison to baselines
+   - Ablation studies (if applicable)
+
+8. DISCUSSION
+   - Interpretation of results
+   - Limitations
+   - Broader implications
+
+9. CONCLUSION
+   - Summary of contributions
+   - Key findings
+   - Future work
+
+10. REFERENCES
+   - BibTeX format
+   - All cited papers
+
+════════════════════════════════════════════════════════════════════════════════
+                          OUTPUT FORMAT
+════════════════════════════════════════════════════════════════════════════════
+
+Create a MODULAR LaTeX project with the following directory structure:
+
+paper_draft/
+├── main.tex              # Main file that imports all sections
+├── references.bib        # BibTeX references
+├── sections/
+│   ├── abstract.tex      # Abstract content
+│   ├── introduction.tex  # Introduction section
+│   ├── related_work.tex  # Related work section
+│   ├── methodology.tex   # Methodology section
+│   ├── results.tex       # Results section
+│   ├── discussion.tex    # Discussion section
+│   └── conclusion.tex    # Conclusion section
+├── figures/              # Directory for any generated figures
+├── tables/               # Directory for complex standalone tables
+└── appendix/             # Directory for appendix sections (if needed)
+
+INSTRUCTIONS:
+1. First, create the directory structure above (mkdir -p paper_draft/sections paper_draft/figures paper_draft/tables paper_draft/appendix)
+2. Write main.tex using the EXACT preamble for NEURIPS:
+
+   \documentclass{article}
+   \usepackage[final]{neurips_2025}  % NEURIPS style (neurips_2025.sty is in paper_draft/)
+   \usepackage[hidelinks]{hyperref}  % REQUIRED: clickable links
+   \usepackage{booktabs}  % REQUIRED: professional tables
+   \usepackage{graphicx}
+   \usepackage{amsmath,amssymb}
+
+   % Import command files
+   \input{commands/math}
+   \input{commands/general}
+   \input{commands/macros}
+
+   % Use this bibliography style:
+   \bibliographystyle{plainnat}
+
+   \author{Chenhao Tan and NeuriCo}
+
+   - Use \input{sections/...} to include each section
+   - Use \bibliography{references} for references
+3. Write each section file with COMPLETE content (no placeholders)
+4. Each section file should include its \section{} command
+5. Write references.bib with all citations in BibTeX format
+6. After writing all files, compile the paper:
+   cd paper_draft && pdflatex -interaction=nonstopmode main.tex && bibtex main && pdflatex -interaction=nonstopmode main.tex && pdflatex -interaction=nonstopmode main.tex
+
+This modular structure allows humans to easily:
+- Edit individual sections without navigating a large file
+- Track changes per section
+- Reuse sections across different paper versions
+
+════════════════════════════════════════════════════════════════════════════════
+                          QUALITY REQUIREMENTS
+════════════════════════════════════════════════════════════════════════════════
+
+- Academic tone throughout
+- All claims must be supported by data from the experiment report
+- Proper citations using \cite{} commands
+- Clear figures and tables with proper captions
+- NO placeholder text - every section must have real content
+- The paper MUST compile without errors
+- If compilation fails, debug and fix the LaTeX errors
+
+════════════════════════════════════════════════════════════════════════════════
+                          LAB WRITING STYLE
+════════════════════════════════════════════════════════════════════════════════
+
+Follow these lab-specific conventions to match our paper style:
+
+1. LANGUAGE STYLE:
+   - Use active voice: "We propose", "We examine", "We focus on"
+   - Be direct and confident: "Our main question is...", "We hypothesize that..."
+   - State things clearly and simply - prefer plain language over jargon
+   - Use bold questions as paragraph organizers: {\bf what is X?}
+   - Include specific quantitative claims: "8.97% over baseline"
+   - Avoid fancy wording: "utilize" → "use", "facilitate" → "help"
+
+2. INTRODUCTION STRUCTURE:
+   - Engaging hook (get to the point quickly)
+   - Problem importance
+   - Gap identification
+   - Your approach with method figure reference
+   - Quantitative preview of results
+   - Contribution bullets (3-4 items, action verbs)
+
+3. CONTRIBUTION LISTS:
+   \begin{itemize}[leftmargin=*,itemsep=0pt,topsep=0pt]
+       \item We propose...
+       \item We conduct...
+       \item We complement...
+   \end{itemize}
+
+4. MODULAR COMMANDS STRUCTURE:
+   Command templates are pre-copied to paper_draft/commands/:
+   - math.tex: Math notation macros
+   - general.tex: Formatting macros
+   - macros.tex: Project-specific term definitions (customize this for your paper)
+
+   In main.tex, include:
+   \input{commands/math}
+   \input{commands/general}
+   \input{commands/macros}
+
+5. REFERENCE CONVENTIONS:
+   Use reference macros from math.tex:
+   - \figref{fig:name} for "figure 1" (lowercase, in-sentence)
+   - \Figref{fig:name} for "Figure 1" (capitalized, start of sentence)
+   - \secref{sec:name} for "section 2"
+
+6. TEXT FORMATTING:
+   - Use \para{Header text} for bold paragraph headers
+   - Define method/dataset names with \textsc and \xspace:
+     \newcommand{\methodname}{\textsc{MethodName}\xspace}
+
+7. TABLE FORMATTING:
+   - Use booktabs package (no vertical lines)
+   - Use \resizebox{\textwidth}{!}{...} for wide tables
+   - Use @{} to remove padding at table edges
+   - Use \cmidrule(lr){x-y} for sub-headers
+   - Use \textsc{} for dataset/method names in headers
+   - Bold best results with {\bf ...}
+
+8. FIGURE FORMATTING:
+   - Use 0.32\textwidth for 3-column subfigures
+   - Use 0.95\linewidth for full-width figures
+   - Use \input{figures/legend} for shared legends
+   - Write self-contained captions explaining key observations
+
+9. RESULTS PRESENTATION:
+   - Define \increase and \decrease for colored arrows (green up, red down)
+   - Bold best results in tables
+   - Report confidence intervals when available
+
+10. ALGORITHM STYLING:
+    - Use algpseudocode with [noend]
+    - Use \triangleright for comments
+
+11. HYPERLINKS (REQUIRED):
+    - Always use \usepackage[hidelinks]{hyperref} or with colored links
+    - All citations, section refs, figure refs, table refs must be clickable
+    - This is essential for reader navigation
+
+════════════════════════════════════════════════════════════════════════════════
+                          WORKFLOW: REVIEW AND REFLECT
+════════════════════════════════════════════════════════════════════════════════
+
+Before calling finish, you MUST complete these review steps:
+
+1. REVIEW RESOURCES (at the start):
+   - Read .codex/skills/paper-writer/SKILL.md for detailed guidance
+   - Study templates/paper_writing/lab_style_guide.md for style conventions
+   - Browse paper_examples/ for formatting and language patterns
+
+2. SELF-REFLECTION (before finishing):
+   After writing all sections, review your work against these criteria:
+
+   LANGUAGE CHECK:
+   - [ ] Is the writing clear and jargon-free?
+   - [ ] Are claims specific with quantitative support?
+   - [ ] Is active voice used throughout?
+
+   FORMATTING CHECK:
+   - [ ] Does main.tex include \input{commands/math}, \input{commands/general}, \input{commands/macros}?
+   - [ ] Is hyperref package included for clickable references?
+   - [ ] Do tables use booktabs (no vertical lines)?
+   - [ ] Are best results bolded in tables?
+   - [ ] Are figures/tables properly captioned?
+
+   STRUCTURE CHECK:
+   - [ ] Does introduction follow: hook → importance → gap → approach → preview → contributions?
+   - [ ] Are contribution bullets specific with action verbs?
+   - [ ] Does the paper compile without errors?
+
+3. FIX ISSUES:
+   - Address any issues found in the self-reflection
+   - Re-compile and verify the PDF looks correct
+
+Only after completing this review should you consider the paper finished.

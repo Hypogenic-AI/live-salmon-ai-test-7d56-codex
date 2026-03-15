@@ -1,0 +1,27 @@
+{
+  "success": true,
+  "stages": {
+    "resource_finder": {
+      "success": true,
+      "completion_marker": "/workspaces/live-salmon-ai-test-7d56-codex/.resource_finder_complete",
+      "outputs": {
+        "literature_review": "/workspaces/live-salmon-ai-test-7d56-codex/literature_review.md",
+        "resources_catalog": "/workspaces/live-salmon-ai-test-7d56-codex/resources.md",
+        "papers_dir": "/workspaces/live-salmon-ai-test-7d56-codex/papers",
+        "datasets_dir": "/workspaces/live-salmon-ai-test-7d56-codex/datasets",
+        "code_dir": "/workspaces/live-salmon-ai-test-7d56-codex/code"
+      },
+      "log_file": "/workspaces/live-salmon-ai-test-7d56-codex/logs/resource_finder_codex.log",
+      "transcript_file": "/workspaces/live-salmon-ai-test-7d56-codex/logs/resource_finder_codex_transcript.jsonl",
+      "elapsed_time": 1118.4000537395477
+    },
+    "experiment_runner": {
+      "success": true,
+      "return_code": 0,
+      "elapsed_time": 2253.7184596061707,
+      "log_file": "/workspaces/live-salmon-ai-test-7d56-codex/logs/execution_codex.log",
+      "transcript_file": "/workspaces/live-salmon-ai-test-7d56-codex/logs/execution_codex_transcript.jsonl"
+    }
+  },
+  "work_dir": "/workspaces/live-salmon-ai-test-7d56-codex"
+}

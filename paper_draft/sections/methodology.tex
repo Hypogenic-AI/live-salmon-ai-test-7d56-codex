@@ -1,0 +1,18 @@
+\section{Methodology}
+\label{sec:methodology}
+
+\para{Research question.} We ask whether collective AI-scientist analysis improves true insight extraction relative to single-agent analysis when ground-truth mechanisms are known.
+
+\para{Evaluation modes.} We compare three modes on identical tasks: \singleconcise, \singleaudit, and \collectiveaudit. The collective condition uses three independent analysts (temperatures 0.10, 0.25, 0.40) plus one synthesizer.
+
+\para{Datasets.} We generate six synthetic \livesalmon tasks across three families (\texttt{linear\_interaction}, \texttt{nonlinear\_threshold}, \texttt{quadratic}), with two replicates per family. Each task has 120 training rows and 40 held-out rows over columns $(x_1,x_2,x_3,y)$, and each task has known true term sets. We also evaluate sampled benchmark subsets from \gsm (4 test items) and \arc (4 validation items). We inspect \baisdpta and \baissd for domain-grounding context.
+
+\para{Preprocessing and controls.} We fix seed $=42$, truncate synthetic prompts to 40 training rows for stable API latency, canonicalize inferred term strings, normalize benchmark answers (numeric extraction for \gsm, uppercase option for \arc), and run a reproducibility hash check across reruns.
+
+\para{Model and implementation.} All analyses use real OpenAI API calls to \gptmodel. The pipeline is implemented in Python 3.12.8 with \texttt{numpy}, \texttt{pandas}, \texttt{scikit-learn}, \texttt{scipy}, \texttt{statsmodels}, and \texttt{datasets}. Experiments are API-inference only (no local model training).
+
+\para{Metrics.} For synthetic tasks, we report term-F1, MAE, $R^2$, and insight coverage (fraction of true terms mentioned in abstract+findings fields). For benchmark subsets, we report accuracy.
+
+\para{Statistical analysis.} We use paired tests across the six synthetic tasks: Wilcoxon signed-rank and paired $t$-tests, with Cohen's $d$, bootstrap 95\% confidence intervals, and Benjamini--Hochberg false-discovery-rate (FDR) correction at $\alpha=0.05$.
+
+\para{Baselines and ablation lens.} \singleconcise is a minimal-prompt baseline, \singleaudit isolates the impact of structured auditing without collaboration, and \collectiveaudit isolates the effect of multi-agent synthesis under the same audit framing.

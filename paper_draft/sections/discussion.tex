@@ -1,0 +1,12 @@
+\section{Discussion}
+\label{sec:discussion}
+
+\para{What do these results imply?} The central pattern is consistent: collective synthesis increases mechanism-oriented breadth but does not guarantee better quantitative prediction. This supports the view that multi-agent workflows reduce some blind spots while introducing aggregation artifacts.
+
+\para{Why might this happen?} In our setting, collective synthesis combines diverse analyst outputs that can enrich term discovery and narrative coverage. At the same time, averaging or reconciling competing hypotheses can weaken precise numeric fit, especially in small-sample synthetic tasks where a single sharp model can outperform a consensus narrative.
+
+\para{Failure modes.} We observe three recurring errors: wrong interaction substitution (e.g., selecting $x_1x_2$ for a true $x_1x_3$ term), strong verbal mechanism with weak holdout prediction, and occasional API JSON instability/timeouts (mitigated by retries and fail-soft parsing).
+
+\para{Limitations.} Our sample is underpowered (six synthetic tasks, eight benchmark items total). Synthetic tasks are low-dimensional, and insight coverage is lexical, so semantically correct paraphrases can be undercounted. We evaluate one model family (\gptmodel), so cross-provider robustness remains open.
+
+\para{Broader implications.} For AI-scientist governance and deployment, single-axis reporting is insufficient. Teams should jointly report mechanism recovery, predictive performance, and narrative faithfulness, with pre-registered metrics and reproducible traces. This is aligned with recent calls for stronger AI-scientist auditing protocols \citep{luo2025hidden,weidener2026rethinking}.

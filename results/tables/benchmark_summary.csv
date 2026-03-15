@@ -1,0 +1,5 @@
+dataset,mode,mean,count
+arc,collective_audit,1.0,4
+arc,single_audit,1.0,4
+gsm8k,collective_audit,0.75,4
+gsm8k,single_audit,0.25,4

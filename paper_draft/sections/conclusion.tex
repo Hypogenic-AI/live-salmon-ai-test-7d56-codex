@@ -1,0 +1,8 @@
+\section{Conclusion}
+\label{sec:conclusion}
+
+We presented a \livesalmon evaluation protocol for AI scientists that jointly audits known-mechanism recovery, predictive validity, and paper-level insight coverage. Using real \gptmodel API calls, we compared concise single-agent prompting, structured single-agent auditing, and collective multi-agent synthesis.
+
+Our key finding is a measurable trade-off: collective synthesis improves mechanism-facing metrics (term-F1 and insight coverage), while structured single-agent auditing performs better on predictive MAE and $R^2$ in this sample. None of the paired comparisons reaches significance after FDR correction, so we treat these as directional findings rather than definitive causal claims.
+
+The main takeaway is practical: evaluating AI scientists requires both mechanistic and predictive criteria. Future work should scale to at least 30 synthetic tasks, add harder confounded regimes, include multiple model families, and replace lexical insight scoring with LLM-judge plus human adjudication.

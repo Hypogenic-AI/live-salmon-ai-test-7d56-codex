@@ -1,0 +1,16 @@
+{"dataset":"gsm8k","mode":"single_audit","ground_truth":"109","prediction":"101","correct":0}
+{"dataset":"gsm8k","mode":"collective_audit","ground_truth":"109","prediction":"109","correct":1}
+{"dataset":"gsm8k","mode":"single_audit","ground_truth":"89","prediction":"120","correct":0}
+{"dataset":"gsm8k","mode":"collective_audit","ground_truth":"89","prediction":"92","correct":0}
+{"dataset":"gsm8k","mode":"single_audit","ground_truth":"13","prediction":"13","correct":1}
+{"dataset":"gsm8k","mode":"collective_audit","ground_truth":"13","prediction":"13","correct":1}
+{"dataset":"gsm8k","mode":"single_audit","ground_truth":"5","prediction":"7","correct":0}
+{"dataset":"gsm8k","mode":"collective_audit","ground_truth":"5","prediction":"5","correct":1}
+{"dataset":"arc","mode":"single_audit","ground_truth":"A","prediction":"A","correct":1}
+{"dataset":"arc","mode":"collective_audit","ground_truth":"A","prediction":"A","correct":1}
+{"dataset":"arc","mode":"single_audit","ground_truth":"C","prediction":"C","correct":1}
+{"dataset":"arc","mode":"collective_audit","ground_truth":"C","prediction":"C","correct":1}
+{"dataset":"arc","mode":"single_audit","ground_truth":"C","prediction":"C","correct":1}
+{"dataset":"arc","mode":"collective_audit","ground_truth":"C","prediction":"C","correct":1}
+{"dataset":"arc","mode":"single_audit","ground_truth":"C","prediction":"C","correct":1}
+{"dataset":"arc","mode":"collective_audit","ground_truth":"C","prediction":"C","correct":1}

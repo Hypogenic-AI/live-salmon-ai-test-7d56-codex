@@ -1,0 +1,35 @@
+\section{Results}
+\label{sec:results}
+
+\para{Main synthetic results.} \Tabref{tab:synthetic_summary} reports task-level means and standard deviations across six synthetic tasks. \collectiveaudit achieves the best mechanism-oriented metrics (term-F1 0.398 and insight coverage 0.556), while \singleaudit yields the best predictive metrics (MAE 1.560 and $R^2$ 0.220). Relative to \singleaudit, collective synthesis increases term-F1 by $+0.044$ and insight coverage by $+0.111$, but degrades MAE by $+0.322$ and $R^2$ by $-0.476$.
+
+\input{tables/synthetic_summary}
+
+\para{Benchmark sanity checks.} \Tabref{tab:benchmark_summary} shows sampled \gsm and \arc accuracy. \collectiveaudit improves \gsm from 0.25 to 0.75 on the four-item subset, while both methods reach 1.00 on \arc. This pattern suggests collaborative prompting can improve some reasoning tasks even when ceiling effects limit discrimination.
+
+\input{tables/benchmark_and_stats}
+
+\para{Statistical analysis.} \Tabref{tab:paired_stats} summarizes representative paired tests. For term-F1, \collectiveaudit $-$ \singleaudit has Wilcoxon $p=0.50$, Cohen's $d=0.61$, and bootstrap 95\% CI $[0.000, 0.103]$. For insight coverage, the corresponding values are $p=0.5625$, $d=0.28$, and CI $[-0.222, 0.333]$. After Benjamini--Hochberg correction, no synthetic comparison is statistically significant at $\alpha=0.05$.
+
+\para{Ablation-style interpretation across modes.} The transition from \singleconcise to \singleaudit improves predictive quality substantially (MAE 3.030 $\rightarrow$ 1.560; $R^2$ $-2.225 \rightarrow 0.220$), indicating that structured audit prompts are a strong non-collaborative baseline. The transition from \singleaudit to \collectiveaudit improves mechanism and insight metrics but not prediction metrics, indicating a breadth-versus-precision trade-off.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\linewidth]{figures/term_f1_by_mode.png}
+\caption{Distribution of term-F1 by analysis mode. \collectiveaudit trends higher than \singleaudit on mechanism recovery.}
+\label{fig:term_f1}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\linewidth]{figures/insight_coverage_by_mode.png}
+\caption{Insight coverage by mode. Collective synthesis yields the highest average coverage of true DGP terms in paper-like outputs.}
+\label{fig:insight_coverage}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\linewidth]{figures/benchmark_accuracy.png}
+\caption{Benchmark sanity-check accuracy on sampled \gsm and \arc items. Collective analysis improves \gsm while \arc is saturated for both methods.}
+\label{fig:benchmark_accuracy}
+\end{figure}
